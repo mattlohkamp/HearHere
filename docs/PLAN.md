@@ -17,13 +17,15 @@ HearHere 1.0.0 is the first real release. WavKeys was its prototype.
   ([#43](https://github.com/ValleyBell/libvgm/issues/43), [#129](https://github.com/ValleyBell/libvgm/issues/129)).
   It stays in `native/` as an add-on to build yourself, and `build.ps1` leaves it out unless given `-Vgm`.
 
+- README and CHANGELOG are for users: terse, readable at a glance, only what they need. Everything else goes here.
+- Versions are semver. x: something people rely on breaks or moves. y: a new feature or format. z: fixes only.
+
 ## 1.0.0
 
 **Must have**
 - [ ] Try it by hand: Explorer with several tabs, an Open window, Win+A, the MIDI keyboard menu, unplugging and replugging a keyboard
 - [ ] Try real files of each format, not only generated ones
 - [ ] Try Ogg Vorbis on a fresh Windows 11, to confirm it comes with Web Media Extensions
-- [ ] Screenshot or short clip at the top of the README
 - [ ] Try the installer and windows at 150% display scaling, and with two screens at different scaling
 - [ ] Try it on Windows 10, or say it needs Windows 11
 - [ ] Put the date in CHANGELOG.md, then publish (below)
@@ -79,6 +81,15 @@ That builds the installer and portable zip, tags the commit `vX.Y.Z` and publish
 | `App.cs` | Tray icon and menu, stored settings, and a 60 ms timer that ties it all together |
 | `Native.cs` | Windows API declarations |
 
+### Behaviour worth knowing
+
+- Ogg Vorbis needs Microsoft's Web Media Extensions, which normally come with Windows 11. "N" editions need the Media Feature Pack.
+- Search results in Open windows are not supported.
+- Settings are in `HKCU\Software\HearHere`, for the portable version too. If its folder moves, running it once updates the
+  "Start with Windows" entry.
+- The log is `%LOCALAPPDATA%\HearHere\log.txt`: versions, screen size, device names and errors, never sound file names.
+- `build.ps1` uses the C# compiler in Windows, and downloads Inno Setup into `tools/`. Output goes to `dist/`.
+
 ### Easy to break
 
 - **The in-box compiler only knows C# 5:** no `$""`, `?.` or `nameof`.
@@ -103,5 +114,6 @@ That builds the installer and portable zip, tags the commit `vX.Y.Z` and publish
 | `VgmLoad.cs`, `make_vgm_fixtures.py` | `V` | VGM loading, loops, damaged files. Needs `vgmrender.exe` beside it |
 | `TrayUi.cs` | `TrayUi` | Tray clicks, menu, windows, key binding, notes, outputs, start and exit signals. Set `HEARHERE_TEST=Test` first |
 | `Crash.cs` | `Crash` | Restarting after a crash. Set `HEARHERE_TEST=Test` first |
+| `Screenshots.cs` | `Screenshots` | Not a test: retakes the README pictures in `docs/images`. Set `HEARHERE_TEST=Test` first |
 | `HotkeyKeys.cs` | `KT` | Win+A is blocked, plain A and Win+Shift+A pass. Presses real keys, so close HearHere first |
 | `AppMock.cs`, `fakemidi.c` | `DT` | The whole app with a mock Open window and fake keyboards. Needs `winmm.dll` in `src` swapped for `fakemidi.dll` |

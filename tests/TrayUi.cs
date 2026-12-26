@@ -12,6 +12,7 @@ class TrayUi
 {
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
     static int failed;
     static object F(object o, string n) { return o.GetType().GetField(n, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(o); }
@@ -28,16 +29,11 @@ class TrayUi
         if (Program.Id == "HearHere") { Console.WriteLine("Set HEARHERE_TEST=Test first"); return 1; }
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\" + Program.Id, false);
         var reg = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\" + Program.Id);
-        object welcomed = reg.GetValue("Welcomed");
-        string[] names = { "UseVelocity", "Octaves", "OutputDevice", "OutputDeviceName" };
-        object[] stored = Array.ConvertAll(names, delegate(string n) { return reg.GetValue(n); });
-        foreach (string n in names) reg.DeleteValue(n, false);
-        reg.DeleteValue("Welcomed", false);
         App app = new App(false, false);
         Form w = (Form)F(app, "welcome");
         Is("first run shows the window", w != null && w.Visible && reg.GetValue("Welcomed") != null);
-        if (welcomed == null) reg.DeleteValue("Welcomed", false);
         NotifyIcon tray = (NotifyIcon)F(app, "tray");
         IntPtr h = ((NativeWindow)F(tray, "window")).Handle;
         Action<int> send = delegate(int m) { SendMessage(h, 0x800, IntPtr.Zero, (IntPtr)m); };
@@ -108,6 +104,21 @@ class TrayUi
         Is("a double-click doesn't", on() && !plays());
         settings.Close();
 
+        // A file still playing must stop. It is 2 s long, so it would not have ended by itself.
+        MethodInfo select = typeof(App).GetMethod("Select", BindingFlags.NonPublic | BindingFlags.Instance);
+        if (!on()) { send(0x201); send(0x202); Wait(100); }
+        select.Invoke(app, new object[] { null });
+        bool began = plays();
+        select.Invoke(app, new object[] { null }); Thread.Sleep(100);
+        Is("selecting something else stops a playing file", began && !((System.Collections.Generic.List<Voice>)F(en, "voices")).Exists(delegate(Voice v) { return !v.Releasing; }));
+        Wait(500);
+        began = plays();
+        send(0x201); send(0x202); Wait(500);
+        Is("turning audition off stops a playing file", began && !on() && !en.Active);
+        send(0x201); send(0x202); Wait(100);
+
+        plays(); Wait(300);
+
         // Notes arrive as from a keyboard. Nothing pumps messages here, so the target window stays as set.
         FieldInfo target = typeof(App).GetField("target", BindingFlags.NonPublic | BindingFlags.Instance);
         var voices = (System.Collections.Generic.List<Voice>)F(en, "voices");
@@ -135,6 +146,7 @@ class TrayUi
         Hotkey hk = (Hotkey)F(app, "hotkey");
         var held = new System.Collections.Generic.HashSet<int>();
         typeof(Hotkey).GetField("down", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(hk, (Func<int, bool>)held.Contains);
+        UnhookWindowsHookEx((IntPtr)F(hk, "hook"));                  // or real typing would join in
         MethodInfo onKey = typeof(Hotkey).GetMethod("OnKey", BindingFlags.NonPublic | BindingFlags.Instance);
         IntPtr mem = Marshal.AllocHGlobal(32);
         Func<int, int[], bool> press = delegate(int vk, int[] mods)       // true if kept from Windows
@@ -195,7 +207,6 @@ class TrayUi
         outs = app.Outputs();
         Is("a missing device falls back to the default", audio.Info == normal && audio.Error == null && outs[outs.Count - 1].Value == "Old headphones (not connected)");
         app.SetOutput("", "Windows default");
-        for (int i = 0; i < names.Length; i++) if (stored[i] == null) reg.DeleteValue(names[i], false); else reg.SetValue(names[i], stored[i]);
         string items = "";
         foreach (ToolStripItem i in tray.ContextMenuStrip.Items) items += i.Text + "|";
         Is("menu: " + items, items == "Audition mode|MIDI keyboard|Settings...||Exit|");
