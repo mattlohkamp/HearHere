@@ -1,0 +1,6 @@
+TL;DR:
+
+HearHere is free open source software, all I ask is you credit me if you make any changes of your own.
+
+Once it's installed, select a .wav file in explorer and hit WIN+A to get started!
+

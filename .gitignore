@@ -1,0 +1,29 @@
+# Build output
+/dist/
+/native/bin/
+/tools/
+/tests/out/
+*.exe
+*.dll
+*.pdb
+*.obj
+*.o
+bin/
+obj/
+
+# Editors and tools
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+__pycache__/
+.venv/
+.claude/settings.local.json
+
+# Windows
+Thumbs.db
+desktop.ini
+
+# The private WavKeys archive. It holds a vgmrender.exe that may not be redistributed.
+/oldsrc/

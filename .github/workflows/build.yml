@@ -1,0 +1,66 @@
+# Builds the app and installer on every push. To publish a release: on GitHub, open Actions > Build > Run workflow,
+# tick "Publish a release" and run it. The version comes from App.Version in src/App.cs, the notes from CHANGELOG.md.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: build
+        shell: powershell
+        run: |
+          .\build.ps1
+          "version=$((Get-Item dist\HearHere.exe).VersionInfo.ProductVersion)" | Out-File $env:GITHUB_OUTPUT -Append -Encoding ascii
+      - name: Check that it installs and uninstalls
+        shell: powershell
+        run: |
+          $dir = "$env:RUNNER_TEMP\HearHere"
+          $setup = (Get-Item dist\HearHere-Setup-*.exe).FullName
+          $p = Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES /DIR=`"$dir`"" -PassThru -Wait
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir\HearHere.exe")) { throw 'Install failed' }
+          $p = Start-Process "$dir\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw 'Uninstall failed' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HearHere
+          path: dist/HearHere-*
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: HearHere
+          path: dist
+      - name: Publish
+        run: |
+          awk -v v="## $VERSION" 'index($0, v " ") == 1 || $0 == v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "CHANGELOG.md has no notes for $VERSION"; exit 1; }
+          gh release create "v$VERSION" "dist/HearHere-Setup-$VERSION.exe" "dist/HearHere-Portable-$VERSION.zip" \
+            --target "$GITHUB_SHA" --title "HearHere $VERSION" --notes-file notes.md
